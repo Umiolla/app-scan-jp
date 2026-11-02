@@ -23,9 +23,9 @@ nav button b{display:block;font-size:20px}nav button.on{color:var(--ac);font-wei
 .opt.ok{background:var(--okb);border-color:var(--ok)}.opt.bad{background:var(--badb);border-color:var(--bad)}
 .big{font-size:44px;font-weight:800;text-align:center;margin:12px 0 4px}.cap{text-align:center;color:var(--mut);font-size:14px;margin-bottom:16px}
 .bar{height:6px;background:var(--bd);border-radius:6px;overflow:hidden;margin-bottom:12px}.bar i{display:block;height:100%;background:var(--ac)}
-.seg{display:flex;gap:8px;margin-bottom:12px}.seg button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);font-size:14px}.seg button.on{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.seg button{flex:1;min-width:28%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);font-size:14px}.seg button.on{background:var(--ac);color:var(--acf);border-color:var(--ac)}
 .txt{background:var(--bg);border-radius:10px;padding:10px;font-size:18px;line-height:2.4;white-space:pre-wrap;max-height:60vh;overflow:auto}.txt rt{font-size:10px;color:var(--mut)}select{flex:1;min-width:0;padding:9px 6px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:14px}.lvt{font-size:11px;font-weight:700;border:1px solid var(--bd);border-radius:6px;padding:0 5px;color:var(--mut)}.tk{cursor:pointer;border-radius:4px}.tk:active{background:var(--bd)}.pop{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--ac);position:sticky;bottom:84px;max-height:50vh;overflow:auto}
-.bd{padding:3px 10px;border-radius:999px;border:1px solid currentColor;font-size:12px;font-weight:600;background:none}.bd.new,.sb.new{color:var(--nw)}.bd.fam,.sb.fam{color:var(--fm)}.bd.learnt,.sb.learnt{color:var(--ok)}
+.bd{padding:3px 10px;border-radius:999px;border:1px solid currentColor;font-size:12px;font-weight:600;background:none}.bd.none,.sb.none{color:var(--mut)}.bd.new,.sb.new{color:var(--nw)}.bd.fam,.sb.fam{color:var(--fm)}.bd.learnt,.sb.learnt{color:var(--ok)}
 .stp{display:flex;gap:8px;padding:0 0 12px}.sb{flex:1;padding:12px 4px;border-radius:12px;border:1px solid var(--bd);background:var(--card);font-size:15px;font-weight:600}.sb.on{box-shadow:inset 0 0 0 2px currentColor}
 .fc{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;user-select:none}
 .note{color:var(--mut);font-size:13px}.err{color:var(--bad);font-size:14px;margin:8px 0}
@@ -42,9 +42,9 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 let words=[],tab='scan',sample=null,busy=null,error='',ocr='',Q=null,wf='all',scope='cur',cur=[],fl='all',fp='all',fs='all',gb='none',wsort=false,wopen=-1,rev={f:'all',i:0,flip:false,deck:[]},tx=0;
-const S=['new','fam','learnt'],WF=['all','new','fam','learnt'],LBL={new:'New',fam:'Familiar',learnt:'Learnt'},ORD={new:0,fam:1,learnt:2};
+const S=['new','fam','learnt','none'],WF=['all','none','new','fam','learnt'],LBL={new:'New',fam:'Familiar',learnt:'Learnt',none:'Unmarked'},ORD={none:0,new:1,fam:2,learnt:3};
 const st=w=>w.st||'new';
-const quizPool=()=>uniq().filter(w=>st(w)!=='learnt');
+const quizPool=()=>uniq().filter(w=>['new','fam'].includes(st(w))&&!noM(w));
 function setSt(w,s){w.st=s;w.streak=0;save()}
 const sb=(cur,fn)=>S.map((s,n)=>`<button class='sb ${s} ${cur===s?'on':''}' onclick='${fn(n)}'>${LBL[s]}</button>`).join('');
 try{words=JSON.parse(localStorage.getItem('ns_words')||'[]')}catch(e){}
@@ -90,7 +90,7 @@ const loadDict=()=>dict||(dict=(async()=>{
       for(const k of ka)if(!d.has(k))d.set(k,o);
       if(++n%5000===0){busy='Loading dictionary… '+Math.round(n/list.length*100)+'%';render();await tick()}
     }
-    dix=d;kix=k2;let up=0;words.forEach(w=>{const e=noM(w)&&lookup(w.kanji);if(e){w.meaning=e.m;w.reading=e.r;up++}});if(up)save();return true
+    dix=d;kix=k2;let up=0;words.forEach(w=>{const e=noM(w)&&lookup(w.kanji);if(e){w.meaning=e.m;w.reading=e.r;up++}});const nb=words.length;words=words.filter(w=>!noM(w));if(up||words.length!==nb)save();return true
   }catch(e){return null}
   finally{if(busy&&busy.startsWith('Loading dictionary'))busy=null;render()}
 })());
@@ -136,12 +136,12 @@ async function loadJlpt(){
   }
   if(got){jl=m;try{localStorage.setItem('ns_jlpt',JSON.stringify(m))}catch(e){}render()}
 }
-let rawText='',popI=-1,editing=false;
+let rawText='',popI=-1,editing=false,popK=false,wk=-1,cand=[];
 /* ---- kanji details (readings from kanjiapi.dev, examples from the dictionary) ---- */
 const kjc={};
 try{const t=JSON.parse(localStorage.getItem('ns_kj')||'{}');for(const k in t)if(t[k]&&t[k]!=='p')kjc[k]=t[k]}catch(e){}
 function fetchKj(c){if(kjc[c]!==undefined)return;kjc[c]='p';
-  fetch('https://kanjiapi.dev/v1/kanji/'+encodeURIComponent(c)).then(r=>r.ok?r.json():Promise.reject()).then(d=>{kjc[c]=d;try{const o={};for(const k in kjc)if(kjc[k]&&kjc[k]!=='p')o[k]=kjc[k];localStorage.setItem('ns_kj',JSON.stringify(o))}catch(e){}render()}).catch(()=>{kjc[c]=false;render()})}
+  fetch('https://kanjiapi.dev/v1/kanji/'+encodeURIComponent(c)).then(r=>r.ok?r.json():Promise.reject()).then(d=>{kjc[c]=d;try{const o={};for(const k in kjc)if(kjc[k]&&kjc[k]!=='p')o[k]=kjc[k];localStorage.setItem('ns_kj',JSON.stringify(o))}catch(e){}kjDone()}).catch(()=>{kjc[c]=false;kjDone()})}
 function kdet(word){
   return [...new Set([...word].filter(hasK))].map(c=>{
     const d=kjc[c];if(d===undefined)fetchKj(c);
@@ -169,8 +169,8 @@ function mergeToks(toks){
   }return out}
 function joinNext(){const i=popI;if(i<0||i>=doc.length-1)return;const a=doc[i],b=doc[i+1],s=a.s+b.s;
   doc.splice(i,2,{s,f:a.f+b.f,b:s,r:(a.r||'')+(b.r||'')});
-  if(hasK(s)){const e=lookup(s);if(!words.some(w=>w.kanji===s))words.push({kanji:s,reading:e?e.r:hira(doc[i].r),meaning:e?e.m:'—',distractors:[],pos:'Noun',f:(e&&e.f)||''});if(!cur.includes(s))cur.push(s);save()}
-  tap(i)}
+  if(hasK(s)){const e=lookup(s);if(e&&!words.some(w=>w.kanji===s)&&!cand.some(w=>w.kanji===s))cand.push({kanji:s,reading:e.r,meaning:e.m,pos:'Noun',f:e.f||''});if(!cur.includes(s))cur.push(s);save()}
+  ppClose();render()}
 /* ---- fix a wrongly read word: type, look-alikes, or draw ---- */
 const SIM='管官 効幼 未末 土士 己已巳 大太犬 日目白 千干 人入八 刀力 方万 自白 午牛 由田申甲 貝見 夫天 右石 問間聞 持待特 係系孫 租組祖 億憶 招紹 投役段 洋羊 令今 東束 旅族 経径 絡給 制製 資貸 働動 関開 労栄 場湯 理里'.split(' ');
 const simOf=c=>[...new Set(SIM.filter(g=>g.includes(c)).join('').split('').filter(x=>x!==c))];
@@ -216,7 +216,7 @@ fcv.onpointerdown=e=>{dr=true;const p=pt(e);fcx.beginPath();fcx.moveTo(p.x,p.y);
 fcv.onpointermove=e=>{if(!dr)return;const p=pt(e);fcx.lineTo(p.x,p.y);fcx.stroke()};
 fcv.onpointerup=fcv.onpointercancel=()=>{dr=false}}
 const textBlock=()=>editing?`<textarea id='et' style='min-height:140px;margin-top:8px'>${esc(rawText)}</textarea><div class='stp'><button class='sb learnt' onclick='reanalyse()'>Re-analyse</button><button class='sb' onclick='editing=false;render()'>Cancel</button></div>`
-  :`<div class='txt'>${doc.map((t,i)=>`<span class='tk' onclick='tap(${i})'>${furi(t.f)}</span>`).join('')}</div>${pop?popCard():''}<div class='stp' style='margin-top:8px;padding:0'><button class='sb' onclick='editing=true;pop=null;render()'>✏️ Edit text</button></div>`;
+  :`<div class='txt'>${doc.map((t,i)=>`<span class='tk' onclick='tap(${i},this)'>${furi(t.f)}</span>`).join('')}</div><div class='stp' style='margin-top:8px;padding:0'><button class='sb' onclick='editing=true;ppClose();render()'>✏️ Edit text</button></div>`;
 async function reanalyse(){const t=document.getElementById('et').value;editing=false;await scan(null,t)}
 /* ---- crop before reading (the original photo is never changed) ---- */
 let cr={};
@@ -256,6 +256,39 @@ document.body.insertAdjacentHTML('beforeend',`<div id='crm' style='display:none;
 <canvas id='crc' style='touch-action:none;border-radius:8px'></canvas>
 <div class='stp' style='width:100%;max-width:528px;padding:0'><button class='sb' onclick='crClose()'>Cancel</button><button class='sb' onclick='crGo(1)'>Whole image</button><button class='sb learnt' onclick='crGo(0)'>Read text</button></div></div>`);
 {const cv=crC();cv.onpointerdown=crDown;cv.onpointermove=crMove;cv.onpointerup=cv.onpointercancel=()=>{if(cr.drag)cr.drag=null}}
+const kjDone=()=>{render();if(document.getElementById('ppm').style.display==='block')ppFill()};
+let ppR={l:0,t:0,b:0};
+function tap(i,el){const t=doc[i],b=t.b&&t.b!=='*'?t.b:t.s,e=lookup(b)||lookup(t.s);
+  popI=i;popK=false;pop={s:t.s,b,r:e?e.r:hira(t.r),m:e?e.m:'(no dictionary entry)'};
+  const r=el.getBoundingClientRect();ppR={l:r.left,t:r.top,b:r.bottom};
+  document.getElementById('ppm').style.display='block';ppFill();ppPlace()}
+function ppPlace(){const p=document.getElementById('ppm'),W=window.innerWidth,H=window.innerHeight,pw=Math.min(340,W-16);
+  p.style.width=pw+'px';p.style.left=Math.max(8,Math.min(ppR.l,W-pw-8))+'px';
+  const ph=p.offsetHeight;let top=ppR.b+6;if(top+ph>H-70)top=Math.max(8,ppR.t-ph-6);p.style.top=top+'px'}
+function ppClose(){const p=document.getElementById('ppm');if(p)p.style.display='none'}
+function ppFill(){if(!pop)return;const p=document.getElementById('ppm');
+  const inList=words.some(w=>w.kanji===pop.b),ok=pop.m&&pop.m!=='(no dictionary entry)';
+  p.innerHTML=`<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:8px'><div><div style='font-size:20px;font-weight:700'>${esc(pop.b)}${pop.b!==pop.s?` <span class='note'>(${esc(pop.s)})</span>`:''}</div><div>${esc(pop.r)}</div></div><button class='sp' style='font-size:20px;padding:2px 6px' onclick='ppClose()' aria-label='Close'>✕</button></div><div class='note' style='font-size:15px;margin:4px 0 8px'>${esc(pop.m)}</div><div class='stp' style='flex-wrap:wrap;padding:0'>${inList?`<button class='sb' disabled>✓ In list</button>`:ok?`<button class='sb learnt' onclick='addPop()'>➕ Add</button>`:''}<button class='sb' onclick='popK=!popK;ppFill();ppPlace()'>${popK?'Hide kanji':'See kanji'}</button><button class='sb' onclick='ppClose();openFix()'>✏️ Fix</button><button class='sb' onclick='joinNext()'>Join next</button></div>${popK?kdet(hasK(pop.b)?pop.b:pop.s):''}`;ppPlace()}
+document.body.insertAdjacentHTML('beforeend',`<div id='ppm' style='display:none;position:fixed;z-index:40;background:var(--card);color:var(--fg);border:1px solid var(--ac);border-radius:14px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.35);max-height:50vh;overflow:auto;font-size:15px'></div>`);
+document.addEventListener('click',e=>{const p=document.getElementById('ppm');if(p.style.display!=='block')return;const path=e.composedPath();if(path.includes(p)||path.some(n=>n.classList&&n.classList.contains('tk')))return;ppClose()});
+document.addEventListener('scroll',e=>{const p=document.getElementById('ppm');if(p.style.display==='block'&&!p.contains(e.target))ppClose()},true);
+/* ---- adding words by hand: they start as "Unmarked" ---- */
+function addWord(w){if(!w)return;if(!words.some(x=>x.kanji===w.kanji))words.push({kanji:w.kanji,reading:w.reading||'',meaning:w.meaning,distractors:[],pos:w.pos||'Other',f:w.f||'',st:'none'});
+  cand=cand.filter(x=>x.kanji!==w.kanji);if(!cur.includes(w.kanji))cur.push(w.kanji);save();render();if(document.getElementById('ppm').style.display==='block')ppFill()}
+function addPop(){const c=cand.find(x=>x.kanji===pop.b);if(c){addWord(c);return}const e=lookup(pop.b)||lookup(pop.s);if(e)addWord({kanji:pop.b,reading:e.r,meaning:e.m,f:e.f,pos:'Other'})}
+const addC=j=>addWord(cand[j]);
+const okF=w=>(fl==='all'||(fl==='none'?!lvOf(w):lvOf(w)===fl))&&(fp==='all'||(w.pos||'Other')===fp)&&(fs==='all'||subj(w)===fs);
+function addAll(){const a=cand.filter(okF);if(!a.length)return;
+  a.forEach(w=>{if(!words.some(x=>x.kanji===w.kanji))words.push({kanji:w.kanji,reading:w.reading,meaning:w.meaning,distractors:[],pos:w.pos||'Other',f:w.f||'',st:'none'});if(!cur.includes(w.kanji))cur.push(w.kanji)});
+  cand=cand.filter(w=>!a.includes(w));save();render()}
+function addManual(){const i=document.getElementById('mw'),v=i.value.trim();if(!v)return;
+  if(words.some(w=>w.kanji===v)){alert('Already in your list.');return}
+  const e=lookup(v);if(e){i.value='';addWord({kanji:v,reading:e.r,meaning:e.m,f:e.f,pos:'Other'});return}
+  const m=prompt('No dictionary entry for '+v+'. Type a meaning to add it anyway (or cancel):');if(!m||!m.trim())return;
+  const r=prompt('Reading in hiragana (optional):','')||'';i.value='';addWord({kanji:v,reading:r.trim(),meaning:m.trim(),pos:'Other'})}
+const manualUI=()=>`<div class='stp' style='padding:0 0 12px'><input id='mw' placeholder='Add a word, e.g. 管理' style='flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit'><button class='sb' style='flex:none;padding:10px 14px' onclick='addManual()'>➕ Add</button></div>`;
+function candUI(){if(scope!=='cur'||!cand.length)return'';const a=cand.map((w,j)=>({w,j})).filter(x=>okF(x.w));
+  return `<div class='card' style='padding:12px 16px'><div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><b>Found in this text · ${a.length}</b><button class='sb' style='flex:none;padding:8px 12px' onclick='addAll()'>➕ Add all shown</button></div><div class='note' style='margin:4px 0'>Added words start as Unmarked. Only words with a meaning are listed.</div><div style='max-height:44vh;overflow:auto'>${a.map(({w,j})=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${esc(w.meaning)}</div><button class='bd learnt' onclick='addC(${j})'>➕</button></div>`).join('')}</div></div>`}
 const WORDPOS=['名詞','動詞','形容詞','副詞'];
 async function scan(f,text){
   if(!f&&!text)return;error='';
@@ -273,22 +306,20 @@ async function scan(f,text){
     rawText=text;const toks=mergeToks(t.tokenize(text));
     if(!toks.some(k=>hasK(k.surface_form)))throw new Error('No kanji text found. Try a sharper photo, or copy the text with Google Lens and paste it.');
     doc=toks.map(k=>({s:k.surface_form,f:k.f||furiTok(k),b:k.basic_form,r:k.reading}));pop=null;
-    words=uniq();const seen=new Set(words.map(w=>w.kanji)),curS=new Set();
+    if(!dix)throw new Error('The dictionary could not be loaded, so no words can be listed. Make sure jmdict.gz is in your repository.');
+    words=uniq();const have=new Set(words.map(w=>w.kanji)),seen=new Set(),curS=new Set();cand=[];
     for(const k of toks){
       if(!hasK(k.surface_form)||!WORDPOS.includes(k.pos)||['非自立','接尾','数'].includes(k.pos_detail_1))continue;
       const b=k.basic_form&&k.basic_form!=='*'?k.basic_form:k.surface_form;
       if(!hasK(b))continue;
-      const e=lookup(b);if(dix&&!e)continue;
-      curS.add(b);if(seen.has(b))continue;seen.add(b);
-      words.push({kanji:b,reading:e?e.r:hira(k.reading),meaning:e?e.m:'—',distractors:[],pos:POSMAP[k.pos]||'Other',f:(e&&e.f)||''});
+      const e=lookup(b);if(!e||noM(e)&&!e.m)continue;
+      if(seen.has(b))continue;seen.add(b);curS.add(b);if(have.has(b))continue;
+      cand.push({kanji:b,reading:e.r,meaning:e.m,pos:POSMAP[k.pos]||'Other',f:e.f||''});
     }
     cur=[...curS];scope='cur';wf='all';save();tab='words';
   }catch(e){error=e.message||'Something went wrong.';if(!tkv)tk=null}
   busy=null;render();
 }
-function tap(i){const t=doc[i],b=t.b&&t.b!=='*'?t.b:t.s,e=lookup(b)||lookup(t.s);
-  popI=i;pop={s:t.s,b,r:e?e.r:hira(t.r),m:e?e.m:'(no dictionary entry)'};render()}
-const popCard=()=>`<div class='pop'><div style='font-size:22px;font-weight:700'>${esc(pop.b)}${pop.b!==pop.s?` <span class='note'>(${esc(pop.s)})</span>`:''}</div><div>${esc(pop.r)}</div><div class='note' style='font-size:15px'>${esc(pop.m)}</div>${kdet(hasK(pop.b)?pop.b:pop.s)}<div class='stp' style='margin-top:8px;padding:0'><button class='sb' onclick='openFix()'>✏️ Fix</button><button class='sb' onclick='joinNext()'>Join next word</button></div></div>`;
 render();loadDict();loadJlpt();
 
 const DEMO=[["準備","じゅんび","preparation",["arrangement","planning","practice"]],["経験","けいけん","experience",["experiment","examination","management"]],["約束","やくそく","promise",["reservation","contract","condition"]],["注意","ちゅうい","caution, attention",["intention","meaning","opinion"]],["会議","かいぎ","meeting",["society","council election","discussion class"]],["場合","ばあい","case, situation",["place","combination","opportunity"]],["意味","いみ","meaning",["interest","attention","sense of taste"]],["習慣","しゅうかん","habit, custom",["learning","weekly magazine","exchange"]]].map(([kanji,reading,meaning,distractors])=>({kanji,reading,meaning,distractors}));
@@ -347,13 +378,13 @@ ${busy?`<div class="card"><span class="spin"></span>${busy}</div>`:''}${error?`<
 <p class="note">Tip: for the best accuracy, copy the text with Google Lens and paste it below. Kanji, hiragana and katakana are detected, split into vocabulary, and turned into quizzes. ${words.length?`You have ${words.length} saved words.`:''}</p>`}
 function demo(){const s=new Set(words.map(w=>w.kanji));DEMO.forEach(w=>{if(!s.has(w.kanji))words.push(w)});cur=DEMO.map(w=>w.kanji);scope='cur';save();tab='words';render()}
 function vWords(){
-  if(!words.length)return`<h1>Words</h1><p class="sub">Nothing here yet. Scan some text first.</p><button class="btn pri" onclick="go('scan')">Go to Scan</button>`;
+  if(!words.length&&!doc.length&&!cand.length)return`<h1>Words</h1><p class="sub">Nothing here yet. Scan some text first.</p><button class="btn pri" onclick="go('scan')">Go to Scan</button>`;
   return`<h1>Vocabulary</h1><div class='seg'><button class='${scope==='cur'?'on':''}' onclick='setScope(0)'>This text (${words.filter(w=>cur.includes(w.kanji)).length})</button><button class='${scope==='all'?'on':''}' onclick='setScope(1)'>All words (${words.length})</button></div>${dix?'':`<p class="err">${esc(dictMsg||'Dictionary file jmdict.json not found, so meanings are empty. See README.')}</p>`}
 ${doc.length?`<div class="card"><div class="note">Text with furigana · tap a word for its meaning</div>${textBlock()}</div>`:''}
-<div class='seg'>${WF.map((k,n)=>`<button class='${wf===k?'on':''}' onclick='setWF(${n})'>${k==='all'?'All':LBL[k]} ${k==='all'?sc().length:sc().filter(w=>st(w)===k).length}</button>`).join('')}<button class='${wsort?'on':''}' onclick='wsort=!wsort;render()'>Sort ↕</button></div>
+${candUI()}${manualUI()}<div class='seg'>${WF.map((k,n)=>`<button class='${wf===k?'on':''}' onclick='setWF(${n})'>${k==='all'?'All':LBL[k]} ${k==='all'?sc().length:sc().filter(w=>st(w)===k).length}</button>`).join('')}<button class='${wsort?'on':''}' onclick='wsort=!wsort;render()'>Sort ↕</button></div>
 ${filterUI()}<div class='card' style='padding:4px 16px'>${wlist()||'<p class=note>No words with this status.</p>'}</div>
 <button class="btn pri" onclick="startQuiz('mixed')">Quiz me on these</button>
-<button class="btn" onclick="if(confirm('Clear all words?')){words=[];cur=[];doc=[];ocr='';Q=null;save();render()}">Clear list</button>`}
+<button class="btn" onclick="if(confirm('Clear all words?')){words=[];cur=[];cand=[];doc=[];ocr='';Q=null;save();render()}">Clear list</button>`}
 const sc=()=>scope==='cur'&&cur.length?words.filter(w=>cur.includes(w.kanji)):words;
 const setScope=n=>{scope=n?'all':'cur';wopen=-1;render()};
 const setWF=n=>{wf=WF[n];wopen=-1;render()};
@@ -364,7 +395,7 @@ function shown(){
   const a=words.map((w,i)=>({w,i})).filter(x=>(scope!=='cur'||!cur.length||cur.includes(x.w.kanji))&&(wf==='all'||st(x.w)===wf)&&(fl==='all'||(fl==='none'?!lvOf(x.w):lvOf(x.w)===fl))&&(fp==='all'||(x.w.pos||'Other')===fp)&&(fs==='all'||subj(x.w)===fs));
   if(wsort)a.sort((p,q)=>ORD[st(p.w)]-ORD[st(q.w)]);
   return a}
-const row=(w,i)=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${esc(w.meaning)}</div><button class='bd ${st(w)}' onclick='wopen=wopen===${i}?-1:${i};render()'>${LBL[st(w)]}</button><button class='sp' onclick='speak(words[${i}].kanji)' aria-label='Play'>🔊</button></div>${wopen===i?`<div class='stp'>${sb(st(w),n=>`chg(${i},${n})`)}</div><div class='stp'>${TH.map((t,n)=>`<button class='sb ${(w.th||autoTheme(w))===t.n?'on':''}' onclick='setTh(${i},${n})'>${t.s}</button>`).join('')}<button class='sb' onclick='delW(${i})'>🗑</button></div><div style='padding:0 0 12px'>${kdet(w.kanji)}</div>`:''}`;
+const row=(w,i)=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${esc(w.meaning)}</div><button class='bd ${st(w)}' onclick='wopen=wopen===${i}?-1:${i};render()'>${LBL[st(w)]}</button><button class='sp' onclick='speak(words[${i}].kanji)' aria-label='Play'>🔊</button></div>${wopen===i?`<div class='stp'>${sb(st(w),n=>`chg(${i},${n})`)}</div><div class='stp'>${TH.map((t,n)=>`<button class='sb ${(w.th||autoTheme(w))===t.n?'on':''}' onclick='setTh(${i},${n})'>${t.s}</button>`).join('')}<button class='sb' onclick='delW(${i})'>🗑</button></div><div style='padding:0 0 12px'><button class='sb' style='width:100%' onclick='wk=wk===${i}?-1:${i};render()'>${wk===i?'Hide kanji':'See kanji'}</button>${wk===i?kdet(w.kanji):''}</div>`:''}`;
 function wlist(){
   const a=shown();if(!a.length)return'';
   if(gb==='none')return a.map(x=>row(x.w,x.i)).join('');
@@ -397,7 +428,7 @@ function vRev(){
 <div class='card fc' onclick='rev.flip=!rev.flip;render()' ontouchstart='tx=event.touches[0].clientX' ontouchend='sw(event.changedTouches[0].clientX-tx)'>${rev.flip?`<div style='font-size:30px;font-weight:700'>${esc(w.reading)}</div><div style='margin-top:8px;font-size:18px'>${esc(w.meaning)}</div>`:`<div class='big' style='font-size:56px;margin:0'>${esc(w.kanji)}</div><div class='note'>tap to flip</div>`}</div>
 <div class='stp'>${sb(st(w),n=>`mark(${n})`)}</div>
 <div class='stp'><button class='sb' onclick='mv(-1)'>‹ Back</button><button class='sb' onclick='speak(rev.deck[rev.i].kanji)'>🔊</button><button class='sb' onclick='mv(1)'>Skip ›</button></div>`}
-function startQuiz(k){if(words.length<2||!quizPool().length){Q=null;error=words.length<2?'Add a few more words first.':'All your words are marked Learnt, so there is nothing to quiz. Change a status in Words or Revise.';tab='quiz';return render()}Q=buildQuiz(k);tab='quiz';render()}
+function startQuiz(k){if(words.length<2||!quizPool().length){Q=null;error=words.length<2?'Add a few more words first.':'There are no New or Familiar words with a meaning to quiz yet. Mark some words as New or Familiar in the Words tab first.';tab='quiz';return render()}Q=buildQuiz(k);tab='quiz';render()}
 function vQuiz(){
   const seg=`<div class="seg">${[['reading','Reading'],['meaning','Meaning'],['mixed','Mixed']].map(([k,l])=>`<button class="${Q&&Q.kind===k?'on':''}" onclick="startQuiz('${k}')">${l}</button>`).join('')}</div>`;
   if(!words.length)return`<h1>Quiz</h1><p class="sub">Scan text to generate a quiz.</p><button class="btn pri" onclick="go('scan')">Go to Scan</button>`;
@@ -414,4 +445,4 @@ function pick(n){const q=Q.qs[Q.i],w=q.w;Q.sel=n;
 function resolve(yes){const w=Q.qs[Q.i].w;if(yes)w.st='learnt';w.streak=0;Q.ask=false;save();render()}
 function next(){Q.sel=null;Q.i++;if(Q.i>=Q.qs.length)Q.done=true;render()}
 render();
-</script><p class="note" style="text-align:center;padding:0 16px 8px">Build 12 · Dictionary data: JMdict, © Electronic Dictionary Research and Development Group (CC BY-SA 4.0). JLPT levels: Jonathan Waller’s lists via OpenJLPT (CC BY-SA 4.0).</p></body></html>
+</script><p class="note" style="text-align:center;padding:0 16px 8px">Build 13 · Dictionary data: JMdict, © Electronic Dictionary Research and Development Group (CC BY-SA 4.0). JLPT levels: Jonathan Waller’s lists via OpenJLPT (CC BY-SA 4.0).</p></body></html>
