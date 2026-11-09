@@ -268,7 +268,7 @@ function ppPlace(){const p=document.getElementById('ppm'),W=window.innerWidth,H=
 function ppClose(){const p=document.getElementById('ppm');if(p)p.style.display='none'}
 function ppFill(){if(!pop)return;const p=document.getElementById('ppm');
   const inList=words.some(w=>w.kanji===pop.b),ok=pop.m&&pop.m!=='(no dictionary entry)';
-  p.innerHTML=`<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:8px'><div><div style='font-size:20px;font-weight:700'>${esc(pop.b)}${pop.b!==pop.s?` <span class='note'>(${esc(pop.s)})</span>`:''}</div><div>${esc(pop.r)}</div></div><button class='sp' style='font-size:20px;padding:2px 6px' onclick='ppClose()' aria-label='Close'>✕</button></div><div class='note' style='font-size:15px;margin:4px 0 8px'>${esc(pop.m)}</div><div class='stp' style='flex-wrap:wrap;padding:0'>${inList?`<button class='sb' disabled>✓ In list</button>`:ok?`<button class='sb learnt' onclick='addPop()'>➕ Add</button>`:''}<button class='sb' onclick='popK=!popK;ppFill();ppPlace()'>${popK?'Hide kanji':'See kanji'}</button><button class='sb' onclick='ppClose();openFix()'>✏️ Fix</button><button class='sb' onclick='joinNext()'>Join next</button></div>${popK?kdet(hasK(pop.b)?pop.b:pop.s):''}`;ppPlace()}
+  p.innerHTML=`<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:8px'><div><div style='font-size:20px;font-weight:700'>${esc(pop.b)}${pop.b!==pop.s?` <span class='note'>(${esc(pop.s)})</span>`:''}</div><div>${esc(pop.r)}</div></div><button class='sp' style='font-size:20px;padding:2px 6px' onclick='ppClose()' aria-label='Close'>✕</button></div><div class='note' style='font-size:15px;margin:4px 0 8px'>${tm(pop.m)}</div><div class='stp' style='flex-wrap:wrap;padding:0'>${inList?`<button class='sb' disabled>✓ In list</button>`:ok?`<button class='sb learnt' onclick='addPop()'>➕ Add</button>`:''}<button class='sb' onclick='popK=!popK;ppFill();ppPlace()'>${popK?'Hide kanji':'See kanji'}</button><button class='sb' onclick='ppClose();openFix()'>✏️ Fix</button><button class='sb' onclick='joinNext()'>Join next</button></div>${popK?kdet(hasK(pop.b)?pop.b:pop.s):''}`;ppPlace()}
 document.body.insertAdjacentHTML('beforeend',`<div id='ppm' style='display:none;position:fixed;z-index:40;background:var(--card);color:var(--fg);border:1px solid var(--ac);border-radius:14px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.35);max-height:50vh;overflow:auto;font-size:15px'></div>`);
 document.addEventListener('click',e=>{const p=document.getElementById('ppm');if(p.style.display!=='block')return;const path=e.composedPath();if(path.includes(p)||path.some(n=>n.classList&&n.classList.contains('tk')))return;ppClose()});
 document.addEventListener('scroll',e=>{const p=document.getElementById('ppm');if(p.style.display==='block'&&!p.contains(e.target))ppClose()},true);
@@ -288,7 +288,65 @@ function addManual(){const i=document.getElementById('mw'),v=i.value.trim();if(!
   const r=prompt('Reading in hiragana (optional):','')||'';i.value='';addWord({kanji:v,reading:r.trim(),meaning:m.trim(),pos:'Other'})}
 const manualUI=()=>`<div class='stp' style='padding:0 0 12px'><input id='mw' placeholder='Add a word, e.g. 管理' style='flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit'><button class='sb' style='flex:none;padding:10px 14px' onclick='addManual()'>➕ Add</button></div>`;
 function candUI(){if(scope!=='cur'||!cand.length)return'';const a=cand.map((w,j)=>({w,j})).filter(x=>okF(x.w));
-  return `<div class='card' style='padding:12px 16px'><div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><b>Found in this text · ${a.length}</b><button class='sb' style='flex:none;padding:8px 12px' onclick='addAll()'>➕ Add all shown</button></div><div class='note' style='margin:4px 0'>Added words start as Unmarked. Only words with a meaning are listed.</div><div style='max-height:44vh;overflow:auto'>${a.map(({w,j})=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${esc(w.meaning)}</div><button class='bd learnt' onclick='addC(${j})'>➕</button></div>`).join('')}</div></div>`}
+  return `<div class='card' style='padding:12px 16px'><div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><b>Found in this text · ${a.length}</b><button class='sb' style='flex:none;padding:8px 12px' onclick='addAll()'>➕ Add all shown</button></div><div class='note' style='margin:4px 0'>Added words start as Unmarked. Only words with a meaning are listed.</div><div style='max-height:44vh;overflow:auto'>${a.map(({w,j})=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${tm(w.meaning)}</div><button class='bd learnt' onclick='addC(${j})'>➕</button></div>`).join('')}</div></div>`}
+/* ---- meaning language (English by default). Only the chosen language is cached; it is deleted when you switch ---- */
+const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const LANGS=[['en','English'],['uk','Українська'],['th','ไทย'],['zh-CN','中文 (简体)'],['tl','Tagalog'],['hi','हिन्दी'],['vi','Tiếng Việt'],['pt','Português'],['ko','한국어']];
+let lang='en',trc={},trQ=[],trBusy=false,trOff=false,trMsg='',trT=0;
+try{const l=ls('ns_lang');if(l&&LANGS.some(x=>x[0]===l))lang=l;if(lang!=='en')trc=JSON.parse(ls('ns_tr_'+lang)||'{}')}catch(e){}
+const popOpen=()=>document.getElementById('ppm').style.display==='block';
+function tm(m){
+  if(lang==='en'||!m||m[0]==='('||m==='—')return esc(m);
+  const k=m.split(';')[0].trim().slice(0,200),t=trc[k];
+  if(t)return esc(t)+`<div class='note' style='font-size:12px'>${esc(m)}</div>`;
+  if(t===undefined&&!trOff&&trQ.length<60&&!trQ.includes(k)){trQ.push(k);trRun()}
+  return esc(m)}
+async function trRun(){
+  if(trBusy)return;trBusy=true;
+  while(trQ.length&&!trOff){
+    const k=trQ.shift(),l=lang;
+    try{
+      const mm=ls('ns_mm')||'';
+      const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(k)+'&langpair=en|'+l+(mm?'&de='+encodeURIComponent(mm):''));
+      const j=await r.json(),t=j&&j.responseData&&j.responseData.translatedText;
+      if(l!==lang)continue;
+      if(j.responseStatus==429||/MYMEMORY WARNING/i.test(t||'')){trOff=true;trMsg='The free daily translation limit is used up, so English is shown. It resets tomorrow (adding an email in Help raises the limit).';break}
+      trc[k]=(t&&t.toLowerCase()!==k.toLowerCase())?t:'';
+      try{localStorage.setItem('ns_tr_'+l,JSON.stringify(trc))}catch(e){}
+    }catch(e){trOff=true;trMsg='Translation is unavailable right now (offline?), so English is shown.';break}
+    clearTimeout(trT);trT=setTimeout(()=>{render();if(popOpen())ppFill()},300);
+    await new Promise(r=>setTimeout(r,150));
+  }
+  clearTimeout(trT);trT=setTimeout(()=>{render();if(popOpen())ppFill()},100);
+  trBusy=false}
+function setLang(v){
+  if(lang!=='en')try{localStorage.removeItem('ns_tr_'+lang)}catch(e){}
+  lang=v;trc={};trQ=[];trOff=false;trMsg='';
+  try{localStorage.setItem('ns_lang',v);if(v!=='en')trc=JSON.parse(ls('ns_tr_'+v)||'{}')}catch(e){}
+  render();if(popOpen())ppFill()}
+const topBar=()=>`<div style='display:flex;gap:8px;align-items:center;margin-bottom:8px'><span class='note' style='flex:none'>Meanings in</span><select onchange='setLang(this.value)'>${LANGS.map(x=>`<option value='${x[0]}' ${x[0]===lang?'selected':''}>${x[1]}</option>`).join('')}</select><button class='sb' style='flex:none;width:44px;padding:8px' onclick='showHelp()' aria-label='Help'>?</button></div>${lang!=='en'&&trOff?`<p class='note'>${esc(trMsg)}</p>`:''}`;
+/* ---- welcome / help ---- */
+function showHelp(){document.getElementById('mme').value=ls('ns_mm')||'';document.getElementById('hlp').style.display='flex'}
+function hideHelp(){document.getElementById('hlp').style.display='none';try{localStorage.setItem('ns_seen','1')}catch(e){}}
+function saveMm(){const v=document.getElementById('mme').value.trim();try{if(v)localStorage.setItem('ns_mm',v);else localStorage.removeItem('ns_mm')}catch(e){}trOff=false;trMsg='';alert(v?'Saved on this device.':'Removed.')}
+function clearTr(){try{LANGS.forEach(x=>localStorage.removeItem('ns_tr_'+x[0]))}catch(e){}trc={};trQ=[];render();alert('Saved translations deleted.')}
+document.body.insertAdjacentHTML('beforeend',`<div id='hlp' style='display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;align-items:flex-end;justify-content:center'><div style='background:var(--card);color:var(--fg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px'>
+<h2 style='margin:0 0 6px'>Welcome to Nihongo Scan</h2>
+<p style='margin:0 0 12px'>Scan or paste Japanese text and read it with <b>furigana</b> (the reading above each kanji) and a <b>meaning</b> for every word. It is free, needs no account, and your words stay on this device.</p>
+<ol style='padding-left:20px;margin:0 0 12px;line-height:1.55'>
+<li><b>Scan.</b> Take a photo or pick one, then drag the corners to crop to just the text. Or paste text you copied (for example with Google Lens).</li>
+<li><b>Read.</b> Furigana appears above the kanji. Tap any word to see its reading and meaning. Press “See kanji” for each kanji’s readings and example words.</li>
+<li><b>Choose words.</b> Words found in the text are listed under “Found in this text”. Add the ones you want; they start as <i>Unmarked</i>. A misread kanji? Tap the word, then ✏️ Fix.</li>
+<li><b>Sort.</b> Mark words New, Familiar or Learnt. Filter by JLPT level, type or theme, and mark many at once.</li>
+<li><b>Practise.</b> Quiz uses your New and Familiar words. Revise gives you flashcards.</li>
+</ol>
+<p style='margin:0 0 12px'><b>Languages.</b> Meanings are in English. At the top you can switch to Ukrainian, Thai, Chinese, Tagalog, Hindi, Vietnamese, Portuguese or Korean. Those are machine translations of the English meaning (English stays underneath), and only the language you choose is kept on your device.</p>
+<details style='margin:0 0 12px'><summary style='cursor:pointer'>Translation settings</summary>
+<p class='note'>Free translations allow about 5,000 characters a day. An optional email (sent only to the translation service) raises that to 50,000.</p>
+<div class='stp'><input id='mme' placeholder='email (optional)' style='flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit'><button class='sb' style='flex:none;padding:10px 14px' onclick='saveMm()'>Save</button></div>
+<div class='stp'><button class='sb' onclick='clearTr()'>Delete saved translations</button></div></details>
+<div class='stp' style='padding:0'><button class='sb learnt' onclick='hideHelp()'>Got it</button></div></div></div>`);
+if(!ls('ns_seen'))showHelp();
 const WORDPOS=['名詞','動詞','形容詞','副詞'];
 async function scan(f,text){
   if(!f&&!text)return;error='';
@@ -366,7 +424,7 @@ const furi=s=>esc(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g,'<ruby>$1<rt>$2</rt></ru
 const ruby=w=>`<ruby>${esc(w.kanji)}<rt>${esc(w.reading)}</rt></ruby>`;
 function render(){
   $('#nav').innerHTML=[['scan','📷','Scan'],['words','📖','Words'],['quiz','🎯','Quiz'],['rev','🔁','Revise']].map(([k,i,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><b>${i}</b>${l}</button>`).join('');
-  $('#app').innerHTML=tab==='scan'?vScan():tab==='words'?vWords():tab==='rev'?vRev():vQuiz();
+  $('#app').innerHTML=topBar()+(tab==='scan'?vScan():tab==='words'?vWords():tab==='rev'?vRev():vQuiz());
 }
 const go=t=>{tab=t;error='';if(t==='rev')buildDeck();render()};
 function vScan(){return`<h1>Scan Japanese text</h1><p class="sub">Photograph a page, sign or menu, or pick an image from your gallery.</p>
@@ -395,7 +453,7 @@ function shown(){
   const a=words.map((w,i)=>({w,i})).filter(x=>(scope!=='cur'||!cur.length||cur.includes(x.w.kanji))&&(wf==='all'||st(x.w)===wf)&&(fl==='all'||(fl==='none'?!lvOf(x.w):lvOf(x.w)===fl))&&(fp==='all'||(x.w.pos||'Other')===fp)&&(fs==='all'||subj(x.w)===fs));
   if(wsort)a.sort((p,q)=>ORD[st(p.w)]-ORD[st(q.w)]);
   return a}
-const row=(w,i)=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${esc(w.meaning)}</div><button class='bd ${st(w)}' onclick='wopen=wopen===${i}?-1:${i};render()'>${LBL[st(w)]}</button><button class='sp' onclick='speak(words[${i}].kanji)' aria-label='Play'>🔊</button></div>${wopen===i?`<div class='stp'>${sb(st(w),n=>`chg(${i},${n})`)}</div><div class='stp'>${TH.map((t,n)=>`<button class='sb ${(w.th||autoTheme(w))===t.n?'on':''}' onclick='setTh(${i},${n})'>${t.s}</button>`).join('')}<button class='sb' onclick='delW(${i})'>🗑</button></div><div style='padding:0 0 12px'><button class='sb' style='width:100%' onclick='wk=wk===${i}?-1:${i};render()'>${wk===i?'Hide kanji':'See kanji'}</button>${wk===i?kdet(w.kanji):''}</div>`:''}`;
+const row=(w,i)=>`<div class='w'><div class='k'>${ruby(w)}</div><div class='m'>${lvOf(w)?`<span class='lvt'>${lvOf(w)}</span> `:''}${tm(w.meaning)}</div><button class='bd ${st(w)}' onclick='wopen=wopen===${i}?-1:${i};render()'>${LBL[st(w)]}</button><button class='sp' onclick='speak(words[${i}].kanji)' aria-label='Play'>🔊</button></div>${wopen===i?`<div class='stp'>${sb(st(w),n=>`chg(${i},${n})`)}</div><div class='stp'>${TH.map((t,n)=>`<button class='sb ${(w.th||autoTheme(w))===t.n?'on':''}' onclick='setTh(${i},${n})'>${t.s}</button>`).join('')}<button class='sb' onclick='delW(${i})'>🗑</button></div><div style='padding:0 0 12px'><button class='sb' style='width:100%' onclick='wk=wk===${i}?-1:${i};render()'>${wk===i?'Hide kanji':'See kanji'}</button>${wk===i?kdet(w.kanji):''}</div>`:''}`;
 function wlist(){
   const a=shown();if(!a.length)return'';
   if(gb==='none')return a.map(x=>row(x.w,x.i)).join('');
@@ -425,7 +483,7 @@ function vRev(){
   if(rev.i>=rev.deck.length)return h+`<div class='card' style='text-align:center'><div class='big' style='font-size:32px'>Deck finished 🎉</div><p class='note'>${rev.deck.length} cards reviewed</p></div><button class='btn pri' onclick='buildDeck();render()'>Start again</button>`;
   const w=rev.deck[rev.i];
   return h+`<div class='note' style='text-align:center;margin-bottom:6px'>${rev.i+1} / ${rev.deck.length} · swipe to move on</div>
-<div class='card fc' onclick='rev.flip=!rev.flip;render()' ontouchstart='tx=event.touches[0].clientX' ontouchend='sw(event.changedTouches[0].clientX-tx)'>${rev.flip?`<div style='font-size:30px;font-weight:700'>${esc(w.reading)}</div><div style='margin-top:8px;font-size:18px'>${esc(w.meaning)}</div>`:`<div class='big' style='font-size:56px;margin:0'>${esc(w.kanji)}</div><div class='note'>tap to flip</div>`}</div>
+<div class='card fc' onclick='rev.flip=!rev.flip;render()' ontouchstart='tx=event.touches[0].clientX' ontouchend='sw(event.changedTouches[0].clientX-tx)'>${rev.flip?`<div style='font-size:30px;font-weight:700'>${esc(w.reading)}</div><div style='margin-top:8px;font-size:18px'>${tm(w.meaning)}</div>`:`<div class='big' style='font-size:56px;margin:0'>${esc(w.kanji)}</div><div class='note'>tap to flip</div>`}</div>
 <div class='stp'>${sb(st(w),n=>`mark(${n})`)}</div>
 <div class='stp'><button class='sb' onclick='mv(-1)'>‹ Back</button><button class='sb' onclick='speak(rev.deck[rev.i].kanji)'>🔊</button><button class='sb' onclick='mv(1)'>Skip ›</button></div>`}
 function startQuiz(k){if(words.length<2||!quizPool().length){Q=null;error=words.length<2?'Add a few more words first.':'There are no New or Familiar words with a meaning to quiz yet. Mark some words as New or Familiar in the Words tab first.';tab='quiz';return render()}Q=buildQuiz(k);tab='quiz';render()}
@@ -445,4 +503,4 @@ function pick(n){const q=Q.qs[Q.i],w=q.w;Q.sel=n;
 function resolve(yes){const w=Q.qs[Q.i].w;if(yes)w.st='learnt';w.streak=0;Q.ask=false;save();render()}
 function next(){Q.sel=null;Q.i++;if(Q.i>=Q.qs.length)Q.done=true;render()}
 render();
-</script><p class="note" style="text-align:center;padding:0 16px 8px">Build 13 · Dictionary data: JMdict, © Electronic Dictionary Research and Development Group (CC BY-SA 4.0). JLPT levels: Jonathan Waller’s lists via OpenJLPT (CC BY-SA 4.0).</p></body></html>
+</script><p class="note" style="text-align:center;padding:0 16px 8px">Build 15 · Dictionary data: JMdict, © Electronic Dictionary Research and Development Group (CC BY-SA 4.0). Other-language meanings: machine translation via MyMemory. JLPT levels: Jonathan Waller’s lists via OpenJLPT (CC BY-SA 4.0).</p></body></html>
